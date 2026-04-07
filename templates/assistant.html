@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Virtual Assistant</title>
+  <script src="https://ajax.aspnetcdn.com/ajax/jQuery/jquery-3.6.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.344.0/lucide.min.css" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(to bottom, #fff7ed, #ffedd5);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .container {
+      max-width: 64rem;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-container {
+      background: white;
+      border-radius: 1rem;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .header {
+      background-color: #f97316;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .header h1 {
+      color: white;
+      font-size: 1.5rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .chat-box {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.5rem;
+    }
+
+    .message {
+      display: flex;
+      margin-bottom: 1rem;
+    }
+
+    .message.user {
+      justify-content: flex-end;
+    }
+
+    .message-content {
+      max-width: 80%;
+      padding: 0.75rem 1rem;
+      border-radius: 1rem;
+    }
+
+    .message.user .message-content {
+      background-color: #f97316;
+      color: white;
+    }
+
+    .message:not(.user) .message-content {
+      background-color: #f3f4f6;
+      color: #1f2937;
+    }
+
+    .controls {
+      border-top: 1px solid #e5e7eb;
+      padding: 1.5rem;
+      background: white;
+    }
+
+    .button-group {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .record-button {
+      padding: 1rem;
+      border-radius: 9999px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .record-button.start {
+      background-color: #f97316;
+      color: white;
+    }
+
+    .record-button.start:hover {
+      background-color: #ea580c;
+    }
+
+    .record-button.stop {
+      background-color: #e5e7eb;
+      color: #4b5563;
+    }
+
+    .record-button.stop:hover {
+      background-color: #d1d5db;
+    }
+
+    .pulse {
+      animation: pulse 1.5s infinite;
+      background-color: #ef4444;
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.05);
+        opacity: 0.8;
+      }
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    .text-to-speech {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    textarea {
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 0.5rem;
+      resize: none;
+      font-family: inherit;
+      font-size: 1rem;
+      line-height: 1.5;
+      transition: all 0.2s;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #f97316;
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
+    }
+
+    .convert-button {
+      background-color: #f97316;
+      color: white;
+      padding: 0.75rem;
+      border: none;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      transition: background-color 0.2s;
+    }
+
+    .convert-button:hover {
+      background-color: #ea580c;
+    }
+
+    .symptom-button {
+      background-color: #f97316;
+      color: white;
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 0.25rem;
+      cursor: pointer;
+      margin: 0.25rem;
+      font-size: 0.875rem;
+      transition: background-color 0.2s;
+    }
+
+    .symptom-button:hover {
+      background-color: #ea580c;
+    }
+
+    .language-selection {
+      margin-bottom: 1rem;
+      text-align: center;
+    }
+
+    .language-selection label {
+      margin-right: 0.5rem;
+      font-size: 1rem;
+      color: #4b5563;
+    }
+
+    .language-selection select {
+      padding: 0.5rem;
+      border: 1px solid #d1d5db;
+      border-radius: 0.5rem;
+      font-size: 1rem;
+      color: #4b5563;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="chat-container">
+      <div class="header">
+        <h1>
+          <svg xmlns="http://www.w3.org/2000/svg" width="500" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-square"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Virtual Assistant
+        </h1>
+      </div>
+
+      <div class="chat-box">
+        <div class="message user">
+          <div class="message-content">Hello</div>
+        </div>
+        <div class="message">
+          <div class="message-content">Hello there! How can I help you?</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="language-selection">
+          <label for="language">Select Language:</label>
+          <select id="language">
+            <option value="en-IN">English</option>
+            <option value="hi-IN">Hindi</option>
+            <option value="te-IN">Telugu</option>
+            <option value="ta-IN">Tamil</option>
+          </select>
+        </div>
+        <div class="button-group">
+          <button id="startButton" class="record-button start">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-mic"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+          </button>
+          <button id="stopButton" class="record-button stop">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-mic-off"><path d="m1 1 22 22"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><path d="M12 19v3"/></svg>
+          </button>
+        </div>
+
+        <div class="text-to-speech">
+          <textarea id="text" rows="3" placeholder="Enter your text for speech conversion..."></textarea>
+          <button onclick="convertTextToSpeech()" class="convert-button">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-volume-2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            Convert to Speech
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var recognizer;
+
+    function startRecognition() {
+      const chatBox = document.querySelector('.chat-box');
+      const selectedLanguage = document.getElementById('language').value;
+
+      recognizer = new webkitSpeechRecognition();
+      recognizer.continuous = true;
+      recognizer.interimResults = true;
+      recognizer.lang = selectedLanguage;
+      recognizer.start();
+
+      recognizer.onresult = function (event) {
+        var result = event.results[event.resultIndex];
+        if (result.isFinal) {
+          var transcribedText = result[0].transcript;
+
+          // Add user message
+          const userMessage = document.createElement('div');
+          userMessage.className = 'message user';
+          userMessage.innerHTML = `<div class="message-content">${transcribedText}</div>`;
+          chatBox.appendChild(userMessage);
+
+          // Call Gemini API
+          const geminiPrompt = `Respond to the following input in ${selectedLanguage} with a clean format including headings and key points by removing bold text: "${transcribedText}"`;
+          const geminiKey = 'AIzaSyB-CJ12ikMfhhC3vguN00-mQInIGWw7Z5E'; // Replace with your actual Gemini API key
+
+          axios.post(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`, 
+          {
+            contents: [
+              {
+                parts: [
+                  {
+                    text: geminiPrompt
+                  }
+                ]
+              }
+            ]
+          }, {
+            headers: {
+              'Content-Type': 'application/json'
+            }
+          })
+          .then(response => {
+            const responseText = response.data.candidates[0].content.parts[0].text;
+
+            // Format the response
+            const formattedResponse = formatResponse(responseText);
+
+            // Add AI response
+            const aiMessage = document.createElement('div');
+            aiMessage.className = 'message';
+            aiMessage.innerHTML = `<div class="message-content">${formattedResponse}</div>`;
+            chatBox.appendChild(aiMessage);
+          })
+          .catch(error => {
+            console.error('Error calling Gemini API:', error);
+            const errorMessage = document.createElement('div');
+            errorMessage.className = 'message';
+            errorMessage.innerHTML = `<div class="message-content">Sorry, there was an error processing your request.</div>`;
+            chatBox.appendChild(errorMessage);
+          });
+        }
+      };
+
+      recognizer.onerror = function (event) {
+        console.error('Recognition error:', event.error);
+      };
+
+      $('#startButton').addClass('pulse');
+    }
+
+    function stopRecognition() {
+      if (recognizer) {
+        recognizer.stop();
+      }
+      $('#startButton').removeClass('pulse');
+    }
+
+    function formatResponse(responseText) {
+      // Split the response into lines and format as headings and key points
+      const lines = responseText.split('\n');
+      let formatted = '';
+
+      lines.forEach(line => {
+        if (line.trim().endsWith(':')) {
+          // Treat lines ending with ':' as headings
+          formatted += `<h3>${line.trim()}</h3>`;
+        } else if (line.trim()) {
+          // Treat other lines as key points
+          formatted += `<p>• ${line.trim()}</p>`;
+        }
+      });
+
+      return formatted;
+    }
+
+    $('#startButton').on('click', startRecognition);
+    $('#stopButton').on('click', stopRecognition);
+
+    function convertTextToSpeech() {
+      var text = document.getElementById('text').value;
+      var subscriptionKey = '53a3231e62ad4d8388135e3308e4b632';
+
+      var apiUrl = 'https://eastus.tts.speech.microsoft.com/cognitiveservices/v1';
+      var request = new XMLHttpRequest();
+      request.open('POST', apiUrl, true);
+      request.setRequestHeader('Ocp-Apim-Subscription-Key', subscriptionKey);
+      request.setRequestHeader('Content-Type', 'application/ssml+xml');
+      request.setRequestHeader('X-Microsoft-OutputFormat', 'riff-24khz-16bit-mono-pcm');
+      request.setRequestHeader('User-Agent', 'Mozilla/5.0');
+      request.responseType = 'arraybuffer';
+
+      request.onload = function() {
+        if (request.status === 200) {
+          var audioData = request.response;
+          var audioContext = new AudioContext();
+          audioContext.decodeAudioData(audioData, function(buffer) {
+            var audioSource = audioContext.createBufferSource();
+            audioSource.buffer = buffer;
+            audioSource.connect(audioContext.destination);
+            audioSource.start(0);
+          }, function(e) {
+            console.error('Error decoding audio data:', e);
+          });
+        } else {
+          console.error('Error:', request.statusText);
+        }
+      };
+
+      var body = '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US">' +
+        '<voice name="en-US-AriaNeural">' + text + '</voice></speak>';
+
+      request.send(body);
+    }
+  </script>
+</body>
+</html>
